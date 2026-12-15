@@ -249,3 +249,52 @@ export function saveLightUi(light: boolean): void {
     // ignore
   }
 }
+
+export interface BackupPayload {
+  version: 1;
+  exportedAt: number;
+  drills: MistakeDrillItem[];
+  games: SavedGameRecord[];
+  completedLessons: string[];
+  playerElo: number;
+  stats: UserStatsProfile;
+  lightUi: boolean;
+}
+
+export function exportBackupJson(): string {
+  const payload: BackupPayload = {
+    version: 1,
+    exportedAt: Date.now(),
+    drills: loadMistakeDrills(),
+    games: loadSavedGames(),
+    completedLessons: loadCompletedLessons(),
+    playerElo: loadPlayerElo(),
+    stats: loadUserStats(),
+    lightUi: loadLightUi(),
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function importBackupJson(jsonText: string): BackupPayload {
+  const parsed = JSON.parse(jsonText) as Partial<BackupPayload>;
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid backup file format.');
+  }
+  if (Array.isArray(parsed.drills)) saveMistakeDrills(parsed.drills);
+  if (Array.isArray(parsed.games)) saveGameHistory(parsed.games);
+  if (Array.isArray(parsed.completedLessons)) saveCompletedLessons(parsed.completedLessons);
+  if (typeof parsed.playerElo === 'number') savePlayerElo(parsed.playerElo);
+  if (parsed.stats && typeof parsed.stats === 'object') saveUserStats(parsed.stats);
+  if (typeof parsed.lightUi === 'boolean') saveLightUi(parsed.lightUi);
+
+  return {
+    version: 1,
+    exportedAt: parsed.exportedAt ?? Date.now(),
+    drills: loadMistakeDrills(),
+    games: loadSavedGames(),
+    completedLessons: loadCompletedLessons(),
+    playerElo: loadPlayerElo(),
+    stats: loadUserStats(),
+    lightUi: loadLightUi(),
+  };
+}

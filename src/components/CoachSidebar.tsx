@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Flag, GitCompare, Lightbulb, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Flag, GitCompare, Lightbulb, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { CLASSIFICATION_META } from '../engine/coachEngine';
 import { explainTopMove } from '../engine/explainTopMove';
 import type { AnalyzedMove, BotProfile } from '../types/chess';
 import {
+  downloadKokoroVoice,
   loadVoiceEnabled,
   saveVoiceEnabled,
   speakAsCoach,
   stopCoachSpeech,
+  subscribeKokoroStatus,
+  type KokoroStatus,
 } from '../utils/coachSpeech';
 import { CoachAvatar } from './CoachAvatars';
 
@@ -51,8 +54,18 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
   gameOverText,
 }) => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => loadVoiceEnabled());
+  const [kokoroState, setKokoroState] = useState<{ status: KokoroStatus; progress: number }>({
+    status: 'idle',
+    progress: 0,
+  });
   const lastSpokenKeyRef = useRef<string>('');
   const moveListContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return subscribeKokoroStatus((status, progress) => {
+      setKokoroState({ status, progress });
+    });
+  }, []);
 
   const visibleMoves = useMemo(() => moves.slice(0, selectedPly), [moves, selectedPly]);
   const activeMove = visibleMoves[visibleMoves.length - 1] ?? null;
@@ -127,19 +140,36 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
     }
   }, [moves.length, selectedPly]);
 
-  // Auto-speak when a new move is evaluated
+  // Auto-speak once per full turn (when bot finishes replying, or immediately on player blunder)
   useEffect(() => {
     if (!voiceEnabled || isThinking) return;
     if (!activeMove) return;
 
-    const speechText =
-      activeMove.color === playerColor ? bottomBubbleText : topBubbleText;
+    const isBlunderOrMistake =
+      activeMove.color === playerColor &&
+      (activeMove.classification === 'mistake' || activeMove.classification === 'blunder');
+
+    // Wait for bot's reply on normal player moves so we speak once per full turn
+    if (activeMove.color === playerColor && !isBlunderOrMistake) {
+      return;
+    }
+
+    const speechText = isBlunderOrMistake
+      ? bottomBubbleText
+      : lastPlayerMove
+      ? lastPlayerMove.playerEvalBubble
+      : topBubbleText;
+
+    const cls = isBlunderOrMistake
+      ? activeMove.classification
+      : lastPlayerMove?.classification;
+
     const key = `${activeMove.ply}-${speechText}`;
     if (key === lastSpokenKeyRef.current) return;
     lastSpokenKeyRef.current = key;
 
-    speakAsCoach(bot.id, speechText, voiceEnabled);
-  }, [voiceEnabled, isThinking, activeMove, playerColor, bottomBubbleText, topBubbleText, bot.id]);
+    speakAsCoach(bot.id, speechText, voiceEnabled, false, cls);
+  }, [voiceEnabled, isThinking, activeMove, playerColor, bottomBubbleText, topBubbleText, lastPlayerMove, bot.id]);
 
   useEffect(() => {
     return () => {
@@ -174,14 +204,36 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
   return (
     <aside className="flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-[#21242b] shadow-2xl lg:h-full lg:min-h-0">
       {/* 1. Header Bar */}
-      <div className="relative flex shrink-0 items-center justify-center border-b border-slate-700/60 px-4 py-2.5">
+      <div className="relative flex shrink-0 items-center justify-between border-b border-slate-700/60 px-3 py-2.5">
+        {kokoroState.status === 'ready' ? (
+          <span className="inline-flex items-center gap-1 rounded-md bg-[#81b64c]/15 px-2 py-0.5 text-[10px] font-bold text-[#a7dc72]">
+            <Sparkles className="h-3 w-3" />
+            HD Voice
+          </span>
+        ) : kokoroState.status === 'downloading' ? (
+          <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+            HD {kokoroState.progress}%
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => downloadKokoroVoice()}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-[#16181d] px-2 py-0.5 text-[10px] font-bold text-slate-300 transition hover:border-[#81b64c] hover:text-white"
+            title="Download Kokoro Neural HD Voice (~30 MB)"
+          >
+            <Sparkles className="h-3 w-3 text-[#81b64c]" />
+            HD Voice (~30 MB)
+          </button>
+        )}
+
         <h2 className="text-sm font-extrabold tracking-wide text-slate-100">
           Play Coach
         </h2>
+
         <button
           type="button"
           onClick={toggleVoice}
-          className={`absolute right-3 flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border transition ${
+          className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border transition ${
             voiceEnabled
               ? 'border-[#81b64c]/60 bg-[#81b64c]/20 text-[#9ad165]'
               : 'border-slate-700 bg-[#16181d] text-slate-400 hover:text-slate-200'

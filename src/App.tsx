@@ -1,5 +1,4 @@
-import { useCallback, useState } from 'react';
-import { Chess } from 'chess.js';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import {
   BarChart3,
   Cpu,
@@ -11,15 +10,7 @@ import {
   Swords,
   Target,
 } from 'lucide-react';
-import { AnalysisView } from './components/AnalysisView';
-import { ChallengeView } from './components/ChallengeView';
-import { GameReviewView } from './components/GameReviewView';
 import { HomeDashboard, type NavTarget } from './components/HomeDashboard';
-import { InsightsView } from './components/InsightsView';
-import { LearnRoadmap } from './components/LearnRoadmap';
-import { MistakesDrill } from './components/MistakesDrill';
-import { PlayCoachView } from './components/PlayCoachView';
-import { TrainHub, type TrainDestination } from './components/TrainHub';
 import { LESSONS, type LessonNode } from './data/lessons';
 import type {
   MistakeDrillItem,
@@ -39,7 +30,35 @@ import {
   saveMistakeDrills,
   savePlayerElo,
   saveUserStats,
+  type BackupPayload,
 } from './utils/storage';
+
+// Lazy-load heavy views (chess.js, react-chessboard, recharts, Stockfish worker)
+// so the Home Dashboard boots fast (<500 KB)
+const PlayCoachView = lazy(() =>
+  import('./components/PlayCoachView').then((m) => ({ default: m.PlayCoachView }))
+);
+const GameReviewView = lazy(() =>
+  import('./components/GameReviewView').then((m) => ({ default: m.GameReviewView }))
+);
+const LearnRoadmap = lazy(() =>
+  import('./components/LearnRoadmap').then((m) => ({ default: m.LearnRoadmap }))
+);
+const ChallengeView = lazy(() =>
+  import('./components/ChallengeView').then((m) => ({ default: m.ChallengeView }))
+);
+const AnalysisView = lazy(() =>
+  import('./components/AnalysisView').then((m) => ({ default: m.AnalysisView }))
+);
+const InsightsView = lazy(() =>
+  import('./components/InsightsView').then((m) => ({ default: m.InsightsView }))
+);
+const MistakesDrill = lazy(() =>
+  import('./components/MistakesDrill').then((m) => ({ default: m.MistakesDrill }))
+);
+const TrainHub = lazy(() =>
+  import('./components/TrainHub').then((m) => ({ default: m.TrainHub }))
+);
 
 type AppView =
   | 'home'
@@ -78,6 +97,15 @@ export function App() {
       saveLightUi(next);
       return next;
     });
+  }, []);
+
+  const handleBackupImported = useCallback((payload: BackupPayload) => {
+    setDrills(payload.drills);
+    setSavedGames(payload.games);
+    setCompletedLessons(payload.completedLessons);
+    setPlayerElo(payload.playerElo);
+    setUserStats(payload.stats);
+    setLightUi(payload.lightUi);
   }, []);
 
   const handleSaveMistakes = useCallback((newItems: MistakeDrillItem[]) => {
@@ -241,7 +269,7 @@ export function App() {
     }
   };
 
-  const handleHubNavigate = (dest: TrainDestination) => {
+  const handleHubNavigate = (dest: string) => {
     if (dest === 'practice') {
       const tacticalLesson = LESSONS.find((l) => l.phase === 'tactics') ?? LESSONS[0];
       setActiveLesson(tacticalLesson);
@@ -253,10 +281,11 @@ export function App() {
       setView(dest);
       return;
     }
-    setView(dest);
+    setView(dest as AppView);
   };
 
-  const handleLoadOpeningInAnalysis = (movesLine: string) => {
+  const handleLoadOpeningInAnalysis = async (movesLine: string) => {
+    const { Chess } = await import('chess.js');
     const c = new Chess();
     for (const san of movesLine.split(' ')) {
       try {
@@ -281,6 +310,7 @@ export function App() {
         onOpenGameInReview={(game) =>
           handleSendToReview(game.pgn, game.whiteName, game.blackName)
         }
+        onBackupImported={handleBackupImported}
       />
     );
   }
@@ -363,83 +393,91 @@ export function App() {
           view === 'play' ? 'overflow-y-auto py-3 lg:overflow-hidden' : 'overflow-y-auto py-4 sm:py-5'
         }`}
       >
-        {view === 'hub' && (
-          <TrainHub
-            onNavigate={handleHubNavigate}
-            completedLessonsCount={completedLessons.length}
-            totalLessonsCount={LESSONS.length}
-            drillsCount={drills.length}
-            reviewedGamesCount={savedGames.length}
-            playerElo={playerElo}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="flex h-64 items-center justify-center text-sm font-semibold text-slate-400">
+              Loading module...
+            </div>
+          }
+        >
+          {view === 'hub' && (
+            <TrainHub
+              onNavigate={handleHubNavigate}
+              completedLessonsCount={completedLessons.length}
+              totalLessonsCount={LESSONS.length}
+              drillsCount={drills.length}
+              reviewedGamesCount={savedGames.length}
+              playerElo={playerElo}
+            />
+          )}
 
-        {view === 'play' && (
-          <PlayCoachView
-            playerElo={playerElo}
-            username={userStats.username}
-            onSendToReview={handleSendToReview}
-            onGameCompleted={handleLiveGameCompleted}
-          />
-        )}
+          {view === 'play' && (
+            <PlayCoachView
+              playerElo={playerElo}
+              username={userStats.username}
+              onSendToReview={handleSendToReview}
+              onGameCompleted={handleLiveGameCompleted}
+            />
+          )}
 
-        {view === 'review' && (
-          <GameReviewView
-            initialPgn={pendingReview?.pgn}
-            initialWhite={pendingReview?.white}
-            initialBlack={pendingReview?.black}
-            onSaveMistakes={handleSaveMistakes}
-            onSaveGame={handleSaveGame}
-            savedGames={savedGames}
-            onNewGame={() => setView('play')}
-          />
-        )}
+          {view === 'review' && (
+            <GameReviewView
+              initialPgn={pendingReview?.pgn}
+              initialWhite={pendingReview?.white}
+              initialBlack={pendingReview?.black}
+              onSaveMistakes={handleSaveMistakes}
+              onSaveGame={handleSaveGame}
+              savedGames={savedGames}
+              onNewGame={() => setView('play')}
+            />
+          )}
 
-        {view === 'roadmap' && (
-          <LearnRoadmap
-            completedLessons={completedLessons}
-            onStartLesson={(lesson) => {
-              setActiveLesson(lesson);
-              setView('challenge');
-            }}
-            onPlayCoach={() => setView('play')}
-            onLoadOpeningInAnalysis={handleLoadOpeningInAnalysis}
-          />
-        )}
+          {view === 'roadmap' && (
+            <LearnRoadmap
+              completedLessons={completedLessons}
+              onStartLesson={(lesson) => {
+                setActiveLesson(lesson);
+                setView('challenge');
+              }}
+              onPlayCoach={() => setView('play')}
+              onLoadOpeningInAnalysis={handleLoadOpeningInAnalysis}
+            />
+          )}
 
-        {view === 'challenge' && (
-          <ChallengeView
-            lesson={activeLesson}
-            onCompleteLesson={handleCompleteLesson}
-            onBackToRoadmap={() => setView('roadmap')}
-            onOpenInAnalysis={(fen) => {
-              setAnalysisFen(fen);
-              setView('analysis');
-            }}
-          />
-        )}
+          {view === 'challenge' && (
+            <ChallengeView
+              lesson={activeLesson}
+              onCompleteLesson={handleCompleteLesson}
+              onBackToRoadmap={() => setView('roadmap')}
+              onOpenInAnalysis={(fen) => {
+                setAnalysisFen(fen);
+                setView('analysis');
+              }}
+            />
+          )}
 
-        {(view === 'analysis' || view === 'classroom' || view === 'endgames') && (
-          <AnalysisView initialFen={analysisFen} initialMode={view} />
-        )}
+          {(view === 'analysis' || view === 'classroom' || view === 'endgames') && (
+            <AnalysisView initialFen={analysisFen} initialMode={view} />
+          )}
 
-        {view === 'insights' && (
-          <InsightsView
-            savedGames={savedGames}
-            drills={drills}
-            playerElo={playerElo}
-            completedLessonsCount={completedLessons.length}
-          />
-        )}
+          {view === 'insights' && (
+            <InsightsView
+              savedGames={savedGames}
+              drills={drills}
+              playerElo={playerElo}
+              completedLessonsCount={completedLessons.length}
+            />
+          )}
 
-        {view === 'drills' && (
-          <MistakesDrill
-            drills={drills}
-            onRecordAttempt={handleRecordDrillAttempt}
-            onRemoveDrill={handleRemoveDrill}
-            onGoToReview={() => setView('review')}
-          />
-        )}
+          {view === 'drills' && (
+            <MistakesDrill
+              drills={drills}
+              onRecordAttempt={handleRecordDrillAttempt}
+              onRemoveDrill={handleRemoveDrill}
+              onGoToReview={() => setView('review')}
+            />
+          )}
+        </Suspense>
       </main>
     </div>
   );

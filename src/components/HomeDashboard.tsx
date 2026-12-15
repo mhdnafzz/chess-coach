@@ -1,10 +1,20 @@
-import React, { useMemo, useState } from 'react';
-import { Bell, Cog, Search, Sun, Moon, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, Cog, Download, Search, Sparkles, Sun, Moon, Upload, X } from 'lucide-react';
 import type {
   SavedGameRecord,
   StatCategoryKey,
   UserStatsProfile,
 } from '../types/chess';
+import {
+  downloadKokoroVoice,
+  subscribeKokoroStatus,
+  type KokoroStatus,
+} from '../utils/coachSpeech';
+import {
+  exportBackupJson,
+  importBackupJson,
+  type BackupPayload,
+} from '../utils/storage';
 
 export type NavTarget =
   | 'home'
@@ -25,6 +35,7 @@ interface HomeDashboardProps {
   onToggleLightUi: () => void;
   onNavigate: (target: NavTarget) => void;
   onOpenGameInReview: (game: SavedGameRecord) => void;
+  onBackupImported?: (payload: BackupPayload) => void;
 }
 
 function formatShortDate(ts: number): string {
@@ -55,11 +66,50 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onToggleLightUi,
   onNavigate,
   onOpenGameInReview,
+  onBackupImported,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedCat, setExpandedCat] = useState<StatCategoryKey | null>('blitz');
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [kokoroState, setKokoroState] = useState<{ status: KokoroStatus; progress: number }>({
+    status: 'idle',
+    progress: 0,
+  });
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return subscribeKokoroStatus((status, progress) => {
+      setKokoroState({ status, progress });
+    });
+  }, []);
+
+  const handleExportBackup = () => {
+    const json = exportBackupJson();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chess-coach-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupMessage('Backup exported!');
+  };
+
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const payload = importBackupJson(text);
+      onBackupImported?.(payload);
+      setBackupMessage('Backup imported successfully!');
+    } catch {
+      setBackupMessage('Invalid backup JSON file.');
+    }
+    e.target.value = '';
+  };
 
   const filteredGames = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -759,6 +809,71 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               <div className="flex items-center justify-between rounded-xl bg-[#313131] px-3.5 py-2.5">
                 <span className="font-semibold">Engine</span>
                 <span className="font-mono text-[#7fa650]">Stockfish 19 WASM</span>
+              </div>
+
+              {/* Opt-in Neural HD Voice */}
+              <div className="rounded-xl bg-[#313131] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-white">Neural HD Voice</div>
+                    <div className="text-[11px] text-[#9e9e9e]">
+                      Kokoro-82M (~30 MB, cached offline)
+                    </div>
+                  </div>
+                  {kokoroState.status === 'ready' ? (
+                    <span className="rounded-lg bg-[#7fa650]/20 px-2.5 py-1 font-bold text-[#9ad165]">
+                      HD Ready ✓
+                    </span>
+                  ) : kokoroState.status === 'downloading' ? (
+                    <span className="rounded-lg bg-amber-500/20 px-2.5 py-1 font-mono font-bold text-amber-300">
+                      {kokoroState.progress}%
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => downloadKokoroVoice()}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#7fa650] px-2.5 py-1 font-bold text-[#1c1c1c] hover:bg-[#8ec458]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Download
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Cross-Device JSON Backup */}
+              <div className="rounded-xl bg-[#313131] p-3">
+                <div className="mb-2 font-bold text-white">Cross-Device Backup</div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportBackup}
+                    className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#252525] px-3 py-2 font-bold text-white hover:bg-black/40"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[#7fa650]" />
+                    Export JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#252525] px-3 py-2 font-bold text-white hover:bg-black/40"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-[#f5a623]" />
+                    Import JSON
+                  </button>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json"
+                  onChange={handleImportBackup}
+                  className="hidden"
+                />
+                {backupMessage && (
+                  <p className="mt-2 text-[11px] font-semibold text-[#9ad165]">
+                    {backupMessage}
+                  </p>
+                )}
               </div>
             </div>
           </div>
