@@ -4,10 +4,10 @@ import { CLASSIFICATION_META } from '../engine/coachEngine';
 import { explainTopMove } from '../engine/explainTopMove';
 import type { AnalyzedMove, BotProfile } from '../types/chess';
 import {
-  cancelCoachSpeech,
   loadVoiceEnabled,
   saveVoiceEnabled,
-  speakCoachFeedback,
+  speakAsCoach,
+  stopCoachSpeech,
 } from '../utils/coachSpeech';
 import { CoachAvatar } from './CoachAvatars';
 
@@ -138,12 +138,12 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
     if (key === lastSpokenKeyRef.current) return;
     lastSpokenKeyRef.current = key;
 
-    speakCoachFeedback(speechText, bot.id);
+    speakAsCoach(bot.id, speechText, voiceEnabled);
   }, [voiceEnabled, isThinking, activeMove, playerColor, bottomBubbleText, topBubbleText, bot.id]);
 
   useEffect(() => {
     return () => {
-      cancelCoachSpeech();
+      stopCoachSpeech();
     };
   }, []);
 
@@ -152,7 +152,7 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
       const next = !prev;
       saveVoiceEnabled(next);
       if (!next) {
-        cancelCoachSpeech();
+        stopCoachSpeech();
       }
       return next;
     });
@@ -258,9 +258,7 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (voiceEnabled) {
-                  speakCoachFeedback(topMoveComparison.reasoning, bot.id);
-                }
+                speakAsCoach(bot.id, topMoveComparison.reasoning, voiceEnabled);
               }}
               className="cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-bold text-slate-400 hover:bg-white/10 hover:text-white"
               title="Read reasoning aloud"
@@ -277,8 +275,8 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (!compareActive && voiceEnabled) {
-                  speakCoachFeedback(topMoveComparison.reasoning, bot.id);
+                if (!compareActive) {
+                  speakAsCoach(bot.id, topMoveComparison.reasoning, voiceEnabled);
                 }
                 onToggleCompare?.(
                   topMoveComparison.targetSquares,

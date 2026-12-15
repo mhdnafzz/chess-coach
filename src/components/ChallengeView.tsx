@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { LessonNode } from '../data/lessons';
+import { speakAsCoach, stopCoachSpeech } from '../utils/coachSpeech';
 import { soundFx } from '../utils/sound';
 import { BoardView } from './BoardView';
 import { CoachAvatar } from './CoachAvatars';
@@ -57,10 +58,15 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({
   }, [challenge, status]);
 
   useEffect(() => {
-    if (!voiceOn || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
+    if (!voiceOn) {
+      stopCoachSpeech();
+      return;
+    }
     const text = status === 'correct' ? challenge.successText : challenge.prompt;
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    speakAsCoach('david', text, true);
+    return () => {
+      stopCoachSpeech();
+    };
   }, [voiceOn, stepIdx, status, challenge]);
 
   const handleMove = (from: string, to: string, promotion?: string): boolean => {

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, Search, Volume2, VolumeX } from 'lucide-react';
 import { evalToWinPct } from '../engine/coachEngine';
 import type { AnalyzedMove, GameReviewStats, MoveClassification } from '../types/chess';
+import { speakAsCoach, stopCoachSpeech } from '../utils/coachSpeech';
 import { CoachAvatar } from './CoachAvatars';
 
 interface GameReviewReportProps {
@@ -145,13 +146,15 @@ export const GameReviewReport: React.FC<GameReviewReportProps> = ({
   }, [stats]);
 
   useEffect(() => {
-    if (!voiceOn || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(summaryTakeaway));
+    if (!voiceOn) {
+      stopCoachSpeech();
+      return;
+    }
+    speakAsCoach(coachId, summaryTakeaway, true);
     return () => {
-      window.speechSynthesis.cancel();
+      stopCoachSpeech();
     };
-  }, [voiceOn, summaryTakeaway]);
+  }, [voiceOn, coachId, summaryTakeaway]);
 
   // Advantage Area Chart SVG geometry (height: 68px)
   const chartData = useMemo(() => {

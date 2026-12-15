@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
-import { ChevronRight, Play, RotateCcw, Users, X } from 'lucide-react';
+import { ChevronRight, Play, RotateCcw, Users, Volume2, X } from 'lucide-react';
 import type { Arrow } from 'react-chessboard';
 import { COACH_PERSONAS, type CoachPersona } from '../data/coaches';
 import { matchOpening } from '../data/openings';
@@ -11,6 +11,7 @@ import {
 } from '../engine/coachEngine';
 import { stockfish } from '../engine/stockfishWorker';
 import type { AnalyzedMove, EvalScore, SavedGameRecord, VisualHintData } from '../types/chess';
+import { loadVoiceEnabled, previewCoachVoice } from '../utils/coachSpeech';
 import { soundFx } from '../utils/sound';
 import { BoardView } from './BoardView';
 import { CoachAvatar } from './CoachAvatars';
@@ -934,20 +935,31 @@ export const PlayCoachView: React.FC<PlayCoachViewProps> = ({
                 const active = coach.id === selectedCoach.id;
                 const displayElo = coach.isAdaptive ? Math.max(400, playerElo - 50) : coach.elo;
                 return (
-                  <button
+                  <div
                     key={coach.id}
-                    type="button"
                     onClick={() => {
+                      previewCoachVoice(coach.id, loadVoiceEnabled());
                       setSelectedCoach(coach);
                       setShowCoachModal(false);
                       startNewGame(playerColor, { ...coach, elo: displayElo });
                     }}
-                    className={`group flex cursor-pointer flex-col items-center justify-between overflow-hidden rounded-xl border-2 bg-[#262930] px-2 pt-2 pb-2.5 text-center transition hover:-translate-y-0.5 ${
+                    className={`group relative flex cursor-pointer flex-col items-center justify-between overflow-hidden rounded-xl border-2 bg-[#262930] px-2 pt-2 pb-2.5 text-center transition hover:-translate-y-0.5 ${
                       active
                         ? 'border-[#81b64c] shadow-[0_0_0_1px_rgba(129,182,76,0.4)]'
                         : 'border-slate-700/70 hover:border-slate-500'
                     }`}
                   >
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        previewCoachVoice(coach.id, true);
+                      }}
+                      className="absolute top-1.5 right-1.5 z-10 flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-[#16181d]/80 text-slate-300 transition hover:bg-[#81b64c] hover:text-slate-950"
+                      title={`Preview ${coach.name}'s voice`}
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                    </button>
                     <CoachAvatar coachId={coach.id} size={96} />
                     <div className="mt-1.5 w-full">
                       <div
@@ -962,7 +974,7 @@ export const PlayCoachView: React.FC<PlayCoachViewProps> = ({
                         <span>{displayElo}</span>
                       </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
