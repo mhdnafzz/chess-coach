@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Cog, Download, Search, Sparkles, Sun, Moon, Upload, X } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
+import { Bell, Cloud, Cog, Download, Search, Sparkles, Sun, Moon, Upload, X } from 'lucide-react';
 import type {
   SavedGameRecord,
   StatCategoryKey,
@@ -32,6 +33,8 @@ interface HomeDashboardProps {
   stats: UserStatsProfile;
   drillsCount: number;
   lightUi: boolean;
+  cloudUser?: User | null;
+  onOpenAuth?: () => void;
   onToggleLightUi: () => void;
   onNavigate: (target: NavTarget) => void;
   onOpenGameInReview: (game: SavedGameRecord) => void;
@@ -63,6 +66,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   stats,
   drillsCount,
   lightUi,
+  cloudUser = null,
+  onOpenAuth,
   onToggleLightUi,
   onNavigate,
   onOpenGameInReview,
@@ -263,6 +268,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <div className="flex items-center gap-3">
           <button
             type="button"
+            onClick={() => onOpenAuth?.()}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9b9b9b] hover:text-white"
+            aria-label="Cloud Sync"
+            title={cloudUser ? `Synced: ${cloudUser.email}` : 'Sign In / Cloud Sync'}
+          >
+            <Cloud className={`h-4 w-4 ${cloudUser ? 'text-[#7fa650]' : ''}`} />
+          </button>
+          <button
+            type="button"
             onClick={onToggleLightUi}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9b9b9b] hover:text-white"
             aria-label="Toggle Theme"
@@ -354,6 +368,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => onOpenAuth?.()}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9b9b9b] hover:text-white"
+            aria-label="Cloud Sync"
+            title={cloudUser ? `Synced: ${cloudUser.email}` : 'Sign In / Cloud Sync'}
+          >
+            <Cloud className={`h-4 w-4 ${cloudUser ? 'text-[#7fa650]' : ''}`} />
+          </button>
+          <button
+            type="button"
             onClick={onToggleLightUi}
             className="flex cursor-pointer items-center gap-3 transition hover:text-white"
           >
@@ -386,7 +409,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             type="button"
             onClick={() => setShowHelpModal(true)}
             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#7fa650] text-sm font-extrabold text-[#7fa650] transition hover:bg-[#7fa650]/15"
-            title="Offline Coach & Shortcut Guide"
+            title="Coach & Shortcut Guide"
           >
             ?
           </button>
@@ -598,6 +621,22 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => onOpenAuth?.()}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold transition ${
+              cloudUser
+                ? 'bg-[#7fa650]/20 text-[#9ad165]'
+                : lightUi
+                ? 'bg-black/10 text-[#1c1c1c] hover:bg-black/15'
+                : 'bg-[#313131] text-slate-200 hover:bg-[#3a3a3a]'
+            }`}
+            title={cloudUser ? `Cloud Sync Active (${cloudUser.email})` : 'Sign In for Cloud Sync'}
+          >
+            <Cloud className="h-3.5 w-3.5" />
+            <span>{cloudUser ? 'Synced' : 'Sign In'}</span>
+          </button>
+
           <div className="flex items-center gap-2.5">
             <span className={`text-[13px] font-bold ${primaryText}`}>{stats.username}</span>
             <div className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#3a3a3a] text-xs font-extrabold text-white">
@@ -765,7 +804,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-md rounded-2xl border border-[#303030] bg-[#252525] p-5 text-white shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-base font-extrabold">Offline Coach &amp; Shortcuts</h3>
+              <h3 className="text-base font-extrabold">Coach &amp; Shortcuts</h3>
               <button
                 type="button"
                 onClick={() => setShowHelpModal(false)}
@@ -775,7 +814,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </button>
             </div>
             <ul className="space-y-2 text-xs text-[#d1d5db]">
-              <li>• <strong>100% Offline Stockfish 19 WASM:</strong> All evaluations, hints, and coach explanations run locally in your browser.</li>
+              <li>• <strong>Stockfish 19 Engine:</strong> All evaluations, hints, and coach explanations run directly in your browser.</li>
               <li>• <strong>Visual Idea Hint (💡):</strong> Highlights weak/target squares in coral-red and draws amber threat &amp; candidate plan arrows.</li>
               <li>• <strong>Game Review Shortcuts:</strong> Use <kbd className="rounded bg-[#313131] px-1.5 py-0.5">←</kbd> / <kbd className="rounded bg-[#313131] px-1.5 py-0.5">→</kbd> arrow keys to step through moves.</li>
             </ul>
@@ -819,17 +858,16 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   <div>
                     <div className="font-bold text-white">Neural HD Voice</div>
                     <div className="text-[11px] text-[#9e9e9e]">
-                      Kokoro-82M q8 (~88.6 MB, cached offline)
+                      HD Neural Coach Voice (Kokoro-82M)
                     </div>
                   </div>
                   {kokoroState.status === 'ready' ? (
                     <span className="rounded-lg bg-[#7fa650]/20 px-2.5 py-1 font-bold text-[#9ad165]">
-                      HD Ready ✓
+                      HD Voice Ready
                     </span>
                   ) : kokoroState.status === 'downloading' ? (
                     <span className="rounded-lg bg-amber-500/20 px-2.5 py-1 font-mono font-bold text-amber-300">
-                      {kokoroState.progress}%
-                      {kokoroState.loadedMb > 0 ? ` (${kokoroState.loadedMb}MB)` : ''}
+                      Downloading Voice ({kokoroState.progress}%)
                     </span>
                   ) : kokoroState.status === 'error' ? (
                     <button
@@ -850,6 +888,22 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     </button>
                   )}
                 </div>
+              </div>
+
+              {/* Cloud Sync */}
+              <div className="flex items-center justify-between rounded-xl bg-[#313131] px-3.5 py-2.5">
+                <span className="font-semibold">Cloud Sync</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSettingsModal(false);
+                    onOpenAuth?.();
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#7fa650] px-3 py-1 font-bold text-[#1c1c1c]"
+                >
+                  <Cloud className="h-3.5 w-3.5" />
+                  {cloudUser ? 'Synced ✓' : 'Sign In'}
+                </button>
               </div>
 
               {/* Cross-Device JSON Backup */}

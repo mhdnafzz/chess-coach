@@ -1,4 +1,5 @@
 import type { CoachId } from '../components/CoachAvatars';
+import { getVoiceModelsBucketBaseUrl } from '../lib/supabase';
 import type { MoveClassification } from '../types/chess';
 
 const VOICE_PREF_KEY = 'gm_coach_voice_enabled_v1';
@@ -102,6 +103,31 @@ let activeAudioCtx: AudioContext | null = null;
 let activeSourceNode: AudioBufferSourceNode | null = null;
 const statusListeners = new Set<(state: KokoroProgressState) => void>();
 
+// Unlock AudioContext on first user tap/click across Linux, Windows & Android
+function unlockAudioContext() {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!activeAudioCtx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        activeAudioCtx = new AudioCtx();
+      }
+    }
+    if (activeAudioCtx && activeAudioCtx.state === 'suspended') {
+      activeAudioCtx.resume().catch(() => {});
+    }
+  } catch {
+    // ignore
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', unlockAudioContext, { once: true, passive: true });
+  window.addEventListener('touchstart', unlockAudioContext, { once: true, passive: true });
+}
+
 function getState(): KokoroProgressState {
   return {
     status: downloadStatus,
@@ -193,11 +219,20 @@ function ensureWorker(): Worker {
         errorMsg = msg.error || 'Failed to load HD voice model.';
         initPromise = null;
         notifyStatus();
+      } else if (msg.id === speechSeqId) {
+        // Automatic fallback to browser speechSynthesis if WASM hits memory limit on mobile
+        const fallback = pendingFallbackMap.get(msg.id);
+        if (fallback) {
+          pendingFallbackMap.delete(msg.id);
+          speakViaBrowserFallback(fallback.text, fallback.coachId);
+        }
       }
     }
   };
   return ttsWorker;
 }
+
+const pendingFallbackMap = new Map<number, { text: string; coachId: CoachId }>();
 
 function playFloat32Audio(samples: Float32Array, sampleRate: number) {
   if (typeof window === 'undefined') return;
@@ -254,7 +289,10 @@ export function downloadKokoroVoice(): Promise<void> {
         resolve();
       }
     });
-    w.postMessage({ type: 'init' });
+    w.postMessage({
+      type: 'init',
+      supabaseBucketUrl: getVoiceModelsBucketBaseUrl(),
+    });
   });
 
   return initPromise;
@@ -463,16 +501,23 @@ export function speakAsCoach(
   const profile = COACH_VOICE_PROFILES[normalizedId];
 
   if (downloadStatus === 'ready' && ttsWorker) {
+    pendingFallbackMap.set(currentId, { text: finalSpeech, coachId: normalizedId });
     ttsWorker.postMessage({
       type: 'speak',
       id: currentId,
       text: finalSpeech,
       voice: profile.kokoroVoice,
+      supabaseBucketUrl: getVoiceModelsBucketBaseUrl(),
     });
     return;
   }
 
-  if (!('speechSynthesis' in window)) return;
+  speakViaBrowserFallback(finalSpeech, normalizedId);
+}
+
+function speakViaBrowserFallback(finalSpeech: string, normalizedId: CoachId): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const profile = COACH_VOICE_PROFILES[normalizedId];
   const selectedVoice = pickVoiceForCoach(normalizedId);
   const utterance = new SpeechSynthesisUtterance(finalSpeech);
   if (selectedVoice) utterance.voice = selectedVoice;

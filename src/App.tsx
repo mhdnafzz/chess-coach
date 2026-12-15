@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import {
   BarChart3,
   Cpu,
@@ -10,13 +11,22 @@ import {
   Swords,
   Target,
 } from 'lucide-react';
+import { AuthModal } from './components/AuthModal';
 import { HomeDashboard, type NavTarget } from './components/HomeDashboard';
 import { LESSONS, type LessonNode } from './data/lessons';
+import { supabase } from './lib/supabase';
 import type {
   MistakeDrillItem,
   SavedGameRecord,
   UserStatsProfile,
 } from './types/chess';
+import {
+  deleteDrillFromCloud,
+  pullCloudData,
+  syncDrillToCloud,
+  syncGameToCloud,
+  syncProfileToCloud,
+} from './utils/cloudSync';
 import {
   loadCompletedLessons,
   loadLightUi,
@@ -86,11 +96,63 @@ export function App() {
   const [activeLesson, setActiveLesson] = useState<LessonNode>(LESSONS[0]);
   const [analysisFen, setAnalysisFen] = useState<string | null>(null);
   const [playInitialFen, setPlayInitialFen] = useState<string | null>(null);
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [pendingReview, setPendingReview] = useState<{
     pgn: string;
     white: string;
     black: string;
   } | null>(null);
+
+  const runCloudSync = useCallback(async (uid: string) => {
+    setIsSyncing(true);
+    try {
+      const cloud = await pullCloudData(uid);
+      if (cloud.stats) {
+        setUserStats(cloud.stats);
+        saveUserStats(cloud.stats);
+      }
+      if (cloud.games.length > 0) {
+        setSavedGames((prev) => {
+          const seen = new Set(cloud.games.map((g) => g.pgn.trim()));
+          const merged = [...cloud.games, ...prev.filter((g) => !seen.has(g.pgn.trim()))].slice(0, 30);
+          saveGameHistory(merged);
+          return merged;
+        });
+      }
+      if (cloud.drills.length > 0) {
+        setDrills((prev) => {
+          const seen = new Set(cloud.drills.map((d) => `${d.fen}|${d.bestMoveUci}`));
+          const merged = [
+            ...cloud.drills,
+            ...prev.filter((d) => !seen.has(`${d.fen}|${d.bestMoveUci}`)),
+          ].slice(0, 100);
+          saveMistakeDrills(merged);
+          return merged;
+        });
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data.user ?? null;
+      setCloudUser(u);
+      if (u) runCloudSync(u.id);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user ?? null;
+      setCloudUser(u);
+      if (u) runCloudSync(u.id);
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, [runCloudSync]);
 
   const handleToggleLightUi = useCallback(() => {
     setLightUi((prev) => {
@@ -118,9 +180,12 @@ export function App() {
       if (uniqueNew.length === 0) return prev;
       const merged = [...uniqueNew, ...prev].slice(0, 100);
       saveMistakeDrills(merged);
+      if (cloudUser) {
+        uniqueNew.forEach((item) => syncDrillToCloud(cloudUser.id, item));
+      }
       return merged;
     });
-  }, []);
+  }, [cloudUser]);
 
   const handleSaveGame = useCallback((record: SavedGameRecord) => {
     setSavedGames((prev) => {
@@ -129,10 +194,13 @@ export function App() {
       saveGameHistory(updated);
       return updated;
     });
+    if (cloudUser) {
+      syncGameToCloud(cloudUser.id, record);
+    }
     const nextElo = Math.round((400 + (record.whiteAccuracy / 100) * 2000) / 25) * 25;
     setPlayerElo(nextElo);
     savePlayerElo(nextElo);
-  }, []);
+  }, [cloudUser]);
 
   const handleLiveGameCompleted = useCallback(
     (record: SavedGameRecord, outcome: 'win' | 'loss' | 'draw') => {
@@ -160,10 +228,13 @@ export function App() {
           },
         };
         saveUserStats(updated);
+        if (cloudUser) {
+          syncProfileToCloud(cloudUser.id, updated);
+        }
         return updated;
       });
     },
-    [handleSaveGame]
+    [handleSaveGame, cloudUser]
   );
 
   const handleCompleteLesson = useCallback((lessonId: string) => {
@@ -225,7 +296,10 @@ export function App() {
       saveMistakeDrills(updated);
       return updated;
     });
-  }, []);
+    if (cloudUser) {
+      deleteDrillFromCloud(cloudUser.id, id);
+    }
+  }, [cloudUser]);
 
   const handleSendToReview = useCallback(
     (pgn: string, whiteName: string, blackName: string) => {
@@ -302,18 +376,32 @@ export function App() {
 
   if (view === 'home') {
     return (
-      <HomeDashboard
-        games={savedGames}
-        stats={userStats}
-        drillsCount={drills.length}
-        lightUi={lightUi}
-        onToggleLightUi={handleToggleLightUi}
-        onNavigate={handleHomeNav}
-        onOpenGameInReview={(game) =>
-          handleSendToReview(game.pgn, game.whiteName, game.blackName)
-        }
-        onBackupImported={handleBackupImported}
-      />
+      <>
+        <HomeDashboard
+          games={savedGames}
+          stats={userStats}
+          drillsCount={drills.length}
+          lightUi={lightUi}
+          cloudUser={cloudUser}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onToggleLightUi={handleToggleLightUi}
+          onNavigate={handleHomeNav}
+          onOpenGameInReview={(game) =>
+            handleSendToReview(game.pgn, game.whiteName, game.blackName)
+          }
+          onBackupImported={handleBackupImported}
+        />
+        {showAuthModal && (
+          <AuthModal
+            user={cloudUser}
+            isSyncing={isSyncing}
+            onClose={() => setShowAuthModal(false)}
+            onSyncNow={() => {
+              if (cloudUser) runCloudSync(cloudUser.id);
+            }}
+          />
+        )}
+      </>
     );
   }
 
@@ -346,7 +434,7 @@ export function App() {
               </h1>
               <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
                 <Cpu className="h-3 w-3 text-[#81b64c]" />
-                <span>100% Offline Stockfish 19 WASM • Zero-LLM Rule Engine</span>
+                <span>Personal Chess Coach &amp; Game Analyzer</span>
               </p>
             </div>
           </button>

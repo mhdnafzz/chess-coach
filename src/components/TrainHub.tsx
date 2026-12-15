@@ -122,7 +122,7 @@ export const TrainHub: React.FC<TrainHubProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-[#81b64c]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#a7dc72]">
-                100% Offline • Stockfish 19 WASM
+                Personal Chess Coach • Stockfish 19
               </span>
               <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
                 <Flame className="h-3 w-3" />

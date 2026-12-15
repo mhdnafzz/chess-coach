@@ -210,12 +210,11 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
         {kokoroState.status === 'ready' ? (
           <span className="inline-flex items-center gap-1 rounded-md bg-[#81b64c]/15 px-2 py-0.5 text-[10px] font-bold text-[#a7dc72]">
             <Sparkles className="h-3 w-3" />
-            HD Voice
+            HD Voice Ready
           </span>
         ) : kokoroState.status === 'downloading' ? (
           <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-            HD {kokoroState.progress}%
-            {kokoroState.loadedMb > 0 ? ` (${kokoroState.loadedMb}MB)` : ''}
+            Downloading Voice ({kokoroState.progress}%)
           </span>
         ) : kokoroState.status === 'error' ? (
           <button
@@ -231,10 +230,10 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
             type="button"
             onClick={() => downloadKokoroVoice()}
             className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-[#16181d] px-2 py-0.5 text-[10px] font-bold text-slate-300 transition hover:border-[#81b64c] hover:text-white"
-            title="Download Kokoro Neural HD Voice (~88.6 MB q8)"
+            title="Switch from Standard Voice to HD Neural Voice"
           >
             <Sparkles className="h-3 w-3 text-[#81b64c]" />
-            HD Voice
+            Standard Voice
           </button>
         )}
 
