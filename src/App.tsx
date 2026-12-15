@@ -85,6 +85,7 @@ export function App() {
   const [playerElo, setPlayerElo] = useState<number>(() => loadPlayerElo());
   const [activeLesson, setActiveLesson] = useState<LessonNode>(LESSONS[0]);
   const [analysisFen, setAnalysisFen] = useState<string | null>(null);
+  const [playInitialFen, setPlayInitialFen] = useState<string | null>(null);
   const [pendingReview, setPendingReview] = useState<{
     pgn: string;
     white: string;
@@ -240,6 +241,7 @@ export function App() {
         setView('home');
         break;
       case 'play':
+        setPlayInitialFen(null);
         setView('play');
         break;
       case 'puzzles':
@@ -415,6 +417,7 @@ export function App() {
             <PlayCoachView
               playerElo={playerElo}
               username={userStats.username}
+              initialFen={playInitialFen}
               onSendToReview={handleSendToReview}
               onGameCompleted={handleLiveGameCompleted}
             />
@@ -428,7 +431,14 @@ export function App() {
               onSaveMistakes={handleSaveMistakes}
               onSaveGame={handleSaveGame}
               savedGames={savedGames}
-              onNewGame={() => setView('play')}
+              onNewGame={() => {
+                setPlayInitialFen(null);
+                setView('play');
+              }}
+              onPlayFromFen={(fen) => {
+                setPlayInitialFen(fen);
+                setView('play');
+              }}
             />
           )}
 

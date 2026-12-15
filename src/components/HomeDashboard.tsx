@@ -7,8 +7,8 @@ import type {
 } from '../types/chess';
 import {
   downloadKokoroVoice,
-  subscribeKokoroStatus,
-  type KokoroStatus,
+  subscribeKokoroState,
+  type KokoroProgressState,
 } from '../utils/coachSpeech';
 import {
   exportBackupJson,
@@ -72,16 +72,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const [expandedCat, setExpandedCat] = useState<StatCategoryKey | null>('blitz');
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [kokoroState, setKokoroState] = useState<{ status: KokoroStatus; progress: number }>({
+  const [kokoroState, setKokoroState] = useState<KokoroProgressState>({
     status: 'idle',
     progress: 0,
+    loadedMb: 0,
+    totalMb: 88.6,
   });
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    return subscribeKokoroStatus((status, progress) => {
-      setKokoroState({ status, progress });
+    return subscribeKokoroState((s) => {
+      setKokoroState(s);
     });
   }, []);
 
@@ -817,7 +819,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   <div>
                     <div className="font-bold text-white">Neural HD Voice</div>
                     <div className="text-[11px] text-[#9e9e9e]">
-                      Kokoro-82M (~30 MB, cached offline)
+                      Kokoro-82M q8 (~88.6 MB, cached offline)
                     </div>
                   </div>
                   {kokoroState.status === 'ready' ? (
@@ -827,7 +829,16 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   ) : kokoroState.status === 'downloading' ? (
                     <span className="rounded-lg bg-amber-500/20 px-2.5 py-1 font-mono font-bold text-amber-300">
                       {kokoroState.progress}%
+                      {kokoroState.loadedMb > 0 ? ` (${kokoroState.loadedMb}MB)` : ''}
                     </span>
+                  ) : kokoroState.status === 'error' ? (
+                    <button
+                      type="button"
+                      onClick={() => downloadKokoroVoice()}
+                      className="cursor-pointer rounded-lg bg-[#e04f44] px-2.5 py-1 font-bold text-white hover:opacity-90"
+                    >
+                      Retry Download
+                    </button>
                   ) : (
                     <button
                       type="button"

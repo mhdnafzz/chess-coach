@@ -3,32 +3,49 @@ import { KokoroTTS } from 'kokoro-js';
 let tts: Awaited<ReturnType<typeof KokoroTTS.from_pretrained>> | null = null;
 let initPromise: Promise<void> | null = null;
 
+// Track per-file download bytes so overall progress % and MB stay smooth and accurate
+const fileProgress = new Map<string, { loaded: number; total: number }>();
+
 async function ensureInit() {
   if (tts) return;
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
-    const tryLoad = async (device: 'webgpu' | 'wasm') => {
-      return KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
-        dtype: 'q4',
-        device,
-        progress_callback: (info: { progress?: number; status?: string }) => {
-          if (typeof info?.progress === 'number') {
-            self.postMessage({
-              type: 'progress',
-              progress: Math.round(info.progress),
-            });
+    tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
+      dtype: 'q8',
+      device: 'wasm',
+      progress_callback: (info: {
+        file?: string;
+        loaded?: number;
+        total?: number;
+        progress?: number;
+        status?: string;
+      }) => {
+        if (info?.file && typeof info.loaded === 'number' && typeof info.total === 'number' && info.total > 0) {
+          fileProgress.set(info.file, { loaded: info.loaded, total: info.total });
+          let sumLoaded = 0;
+          let sumTotal = 0;
+          for (const entry of fileProgress.values()) {
+            sumLoaded += entry.loaded;
+            sumTotal += entry.total;
           }
-        },
-      });
-    };
-
-    try {
-      tts = await tryLoad(hasWebGpu ? 'webgpu' : 'wasm');
-    } catch {
-      tts = await tryLoad('wasm');
-    }
+          const pct = sumTotal > 0 ? Math.min(99, Math.round((sumLoaded / sumTotal) * 100)) : 0;
+          self.postMessage({
+            type: 'progress',
+            progress: pct,
+            loadedMb: Math.round((sumLoaded / (1024 * 1024)) * 10) / 10,
+            totalMb: Math.round((sumTotal / (1024 * 1024)) * 10) / 10,
+          });
+        } else if (typeof info?.progress === 'number') {
+          self.postMessage({
+            type: 'progress',
+            progress: Math.min(99, Math.round(info.progress)),
+            loadedMb: 0,
+            totalMb: 88.6,
+          });
+        }
+      },
+    });
     self.postMessage({ type: 'ready' });
   })();
 

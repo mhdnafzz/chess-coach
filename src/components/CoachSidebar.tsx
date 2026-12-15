@@ -9,8 +9,8 @@ import {
   saveVoiceEnabled,
   speakAsCoach,
   stopCoachSpeech,
-  subscribeKokoroStatus,
-  type KokoroStatus,
+  subscribeKokoroState,
+  type KokoroProgressState,
 } from '../utils/coachSpeech';
 import { CoachAvatar } from './CoachAvatars';
 
@@ -54,16 +54,18 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
   gameOverText,
 }) => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => loadVoiceEnabled());
-  const [kokoroState, setKokoroState] = useState<{ status: KokoroStatus; progress: number }>({
+  const [kokoroState, setKokoroState] = useState<KokoroProgressState>({
     status: 'idle',
     progress: 0,
+    loadedMb: 0,
+    totalMb: 88.6,
   });
   const lastSpokenKeyRef = useRef<string>('');
   const moveListContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    return subscribeKokoroStatus((status, progress) => {
-      setKokoroState({ status, progress });
+    return subscribeKokoroState((s) => {
+      setKokoroState(s);
     });
   }, []);
 
@@ -213,16 +215,26 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
         ) : kokoroState.status === 'downloading' ? (
           <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
             HD {kokoroState.progress}%
+            {kokoroState.loadedMb > 0 ? ` (${kokoroState.loadedMb}MB)` : ''}
           </span>
+        ) : kokoroState.status === 'error' ? (
+          <button
+            type="button"
+            onClick={() => downloadKokoroVoice()}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#eb6150]/50 bg-[#eb6150]/15 px-2 py-0.5 text-[10px] font-bold text-[#ff8b7d] hover:bg-[#eb6150]/25"
+            title={kokoroState.errorMsg || 'Download stalled — click to retry'}
+          >
+            Retry Download
+          </button>
         ) : (
           <button
             type="button"
             onClick={() => downloadKokoroVoice()}
             className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-[#16181d] px-2 py-0.5 text-[10px] font-bold text-slate-300 transition hover:border-[#81b64c] hover:text-white"
-            title="Download Kokoro Neural HD Voice (~30 MB)"
+            title="Download Kokoro Neural HD Voice (~88.6 MB q8)"
           >
             <Sparkles className="h-3 w-3 text-[#81b64c]" />
-            HD Voice (~30 MB)
+            HD Voice
           </button>
         )}
 

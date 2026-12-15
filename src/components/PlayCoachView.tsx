@@ -21,6 +21,7 @@ import { EvalBar } from './EvalBar';
 interface PlayCoachViewProps {
   playerElo: number;
   username?: string;
+  initialFen?: string | null;
   onSendToReview: (pgn: string, whiteName: string, blackName: string) => void;
   onGameCompleted?: (record: SavedGameRecord, outcome: 'win' | 'loss' | 'draw') => void;
 }
@@ -103,6 +104,7 @@ const PlayerPawnAvatar: React.FC<{ color: 'w' | 'b' }> = ({ color }) => (
 export const PlayCoachView: React.FC<PlayCoachViewProps> = ({
   playerElo,
   username = 'muhnafZ',
+  initialFen = null,
   onSendToReview,
   onGameCompleted,
 }) => {
@@ -349,9 +351,29 @@ export const PlayCoachView: React.FC<PlayCoachViewProps> = ({
   );
 
   useEffect(() => {
+    if (initialFen) {
+      try {
+        const c = new Chess(initialFen);
+        const turn = c.turn();
+        botGenerationRef.current++;
+        stockfish.stopCurrent();
+        chessRef.current = c;
+        setPlayerColor(turn);
+        setFen(c.fen());
+        setMoves([]);
+        setSelectedPly(0);
+        setGameOverText(null);
+        clearHint();
+        setPausedForTakeBack(false);
+        preparePlayerTurnEval(c.fen());
+        return;
+      } catch {
+        // fallback to standard start
+      }
+    }
     startNewGame('w', COACH_PERSONAS[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [initialFen]);
 
   const handlePlayerMove = (from: string, to: string, promotion?: string): boolean => {
     if (isThinking || gameOverText || pausedForTakeBack) return false;

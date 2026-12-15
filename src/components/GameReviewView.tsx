@@ -12,6 +12,7 @@ interface GameReviewViewProps {
   onSaveGame: (record: SavedGameRecord) => void;
   savedGames: SavedGameRecord[];
   onNewGame?: () => void;
+  onPlayFromFen?: (fen: string) => void;
 }
 
 export const GameReviewView: React.FC<GameReviewViewProps> = (props) => {
