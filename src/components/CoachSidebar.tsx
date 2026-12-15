@@ -52,7 +52,7 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
 }) => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => loadVoiceEnabled());
   const lastSpokenKeyRef = useRef<string>('');
-  const moveListEndRef = useRef<HTMLDivElement | null>(null);
+  const moveListContainerRef = useRef<HTMLDivElement | null>(null);
 
   const visibleMoves = useMemo(() => moves.slice(0, selectedPly), [moves, selectedPly]);
   const activeMove = visibleMoves[visibleMoves.length - 1] ?? null;
@@ -122,8 +122,8 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
   }, [lastPlayerMove]);
 
   useEffect(() => {
-    if (selectedPly === moves.length) {
-      moveListEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (selectedPly === moves.length && moveListContainerRef.current) {
+      moveListContainerRef.current.scrollTop = moveListContainerRef.current.scrollHeight;
     }
   }, [moves.length, selectedPly]);
 
@@ -315,7 +315,10 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
       </div>
 
       {/* 4. Two-Column Algebraic Move List */}
-      <div className="max-h-56 min-h-[140px] flex-1 overflow-y-auto px-3 py-2 lg:max-h-none lg:min-h-0">
+      <div
+        ref={moveListContainerRef}
+        className="max-h-56 min-h-[140px] flex-1 overflow-y-auto px-3 py-2 lg:max-h-none lg:min-h-0"
+      >
         {movePairs.length === 0 ? (
           <div className="flex h-full items-center justify-center text-xs text-slate-500">
             Play a move on the board to begin.
@@ -374,7 +377,6 @@ export const CoachSidebar: React.FC<CoachSidebarProps> = ({
                 )}
               </div>
             ))}
-            <div ref={moveListEndRef} />
           </div>
         )}
       </div>
