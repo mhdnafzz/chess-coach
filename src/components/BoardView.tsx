@@ -179,7 +179,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   const badgeMeta = badge ? CLASSIFICATION_META[badge.classification] : null;
 
   return (
-    <div className="relative aspect-square w-full select-none overflow-hidden rounded-xl border border-slate-800 shadow-2xl">
+    <div className="relative aspect-square w-full touch-none select-none overflow-hidden rounded-xl border border-slate-800 shadow-2xl">
       <Chessboard
         options={{
           position: fen,

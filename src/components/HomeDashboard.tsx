@@ -194,9 +194,56 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   };
 
   return (
-    <div className={`flex h-screen w-screen overflow-hidden ${canvasBg}`}>
-      {/* COLUMN 1: Left Navigation Rail */}
-      <aside className={`flex w-[196px] shrink-0 flex-col justify-between py-6 select-none ${railBg}`}>
+    <div className={`flex min-h-screen w-full flex-col md:h-screen md:flex-row md:overflow-hidden ${canvasBg}`}>
+      {/* MOBILE TOP BAR (< md) */}
+      <header className={`flex items-center justify-between px-4 py-3 md:hidden ${railBg}`}>
+        <div className="flex items-center gap-1.5">
+          <svg width="18" height="22" viewBox="0 0 24 28" aria-hidden="true">
+            <circle cx="12" cy="6.5" r="4.5" fill="#7fa650" />
+            <path d="M8 12h8l-1.2 4 2.2 6H7l2.2-6L8 12z" fill="#7fa650" />
+            <rect x="5" y="22.5" width="14" height="3.5" rx="1.2" fill="#7fa650" />
+          </svg>
+          <span className={`text-lg font-extrabold tracking-tight ${primaryText}`}>
+            Chess<span className="text-xs font-bold">.coach</span>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onToggleLightUi}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9b9b9b] hover:text-white"
+            aria-label="Toggle Theme"
+          >
+            {lightUi ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSettingsModal(true)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9b9b9b] hover:text-white"
+            aria-label="Settings"
+          >
+            <Cog className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('puzzles')}
+            className="relative"
+            aria-label="Notifications"
+          >
+            <Bell className={`h-[18px] w-[18px] ${primaryText}`} />
+            <span className="absolute -top-1.5 -right-2 rounded-full bg-[#e04f44] px-1.5 text-[10px] font-extrabold text-white">
+              {drillsCount > 0 ? drillsCount : 2}
+            </span>
+          </button>
+          <div className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#3a3a3a] text-xs font-extrabold text-white">
+            {stats.username.slice(0, 1).toUpperCase()}
+          </div>
+        </div>
+      </header>
+
+      {/* COLUMN 1: Left Navigation Rail (Desktop >= md) */}
+      <aside className={`hidden w-[196px] shrink-0 flex-col justify-between py-6 select-none md:flex ${railBg}`}>
         <div>
           {/* Brand Logo */}
           <div className="mb-7 flex items-center gap-1.5 px-5">
@@ -265,7 +312,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       </aside>
 
       {/* COLUMN 2: Center Workspace */}
-      <main className="flex-1 overflow-y-auto px-7 py-6">
+      <main className="flex-1 overflow-y-auto px-4 py-4 md:px-7 md:py-6">
         {/* Top Search & Help Bar */}
         <div className="mb-7 flex items-center gap-3.5">
           <div
@@ -380,12 +427,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         {/* Completed Games Data Table */}
         <div className={`overflow-hidden rounded-xl ${cardBg}`}>
           {/* Header Row */}
-          <div className={`grid grid-cols-[2.3fr_0.8fr_1fr_0.8fr_1.1fr] px-5 py-3 text-[11px] font-semibold ${mutedText}`}>
+          <div className={`grid grid-cols-[2fr_0.7fr_0.9fr] sm:grid-cols-[2.3fr_0.8fr_1fr_0.8fr_1.1fr] px-3.5 sm:px-5 py-3 text-[11px] font-semibold ${mutedText}`}>
             <span className="pl-7">Players</span>
             <span className="text-center">Result</span>
             <span className="text-center">Accuracy</span>
-            <span className="text-center">Moves</span>
-            <span className="text-right">Date</span>
+            <span className="hidden text-center sm:block">Moves</span>
+            <span className="hidden text-right sm:block">Date</span>
           </div>
 
           <div className={`divide-y ${dividerCls}`}>
@@ -400,7 +447,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   key={g.id}
                   type="button"
                   onClick={() => onOpenGameInReview(g)}
-                  className={`grid w-full cursor-pointer grid-cols-[2.3fr_0.8fr_1fr_0.8fr_1.1fr] items-center px-5 py-3 text-left transition ${
+                  className={`grid w-full cursor-pointer grid-cols-[2fr_0.7fr_0.9fr] sm:grid-cols-[2.3fr_0.8fr_1fr_0.8fr_1.1fr] items-center px-3.5 sm:px-5 py-3 text-left transition ${
                     lightUi ? 'hover:bg-black/5' : 'hover:bg-[#2d2d2d]'
                   }`}
                 >
@@ -466,12 +513,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   </div>
 
                   {/* Col 4: Moves */}
-                  <div className={`text-center text-[13px] font-extrabold ${primaryText}`}>
+                  <div className={`hidden text-center text-[13px] font-extrabold sm:block ${primaryText}`}>
                     {g.movesCount ?? 32}
                   </div>
 
                   {/* Col 5: Date */}
-                  <div className="text-right text-[12px] font-medium text-[#8c8c8c]">
+                  <div className="hidden text-right text-[12px] font-medium text-[#8c8c8c] sm:block">
                     {formatShortDate(g.date)}
                   </div>
                 </button>
@@ -484,9 +531,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       </main>
 
       {/* COLUMN 3: Right Stats & Profile Rail */}
-      <aside className="hidden w-[285px] shrink-0 flex-col overflow-y-auto py-6 pr-6 lg:flex">
-        {/* Top User Profile Bar */}
-        <div className="mb-7 flex items-center justify-end gap-5">
+      <aside className="flex w-full shrink-0 flex-col px-4 pt-2 pb-20 md:overflow-y-auto md:py-6 md:pr-6 lg:w-[285px] lg:px-0 lg:pr-6">
+        {/* Top User Profile Bar (Desktop >= md) */}
+        <div className="mb-7 hidden items-center justify-end gap-5 md:flex">
           <button
             type="button"
             onClick={() => onNavigate('puzzles')}
@@ -635,6 +682,31 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           })}
         </div>
       </aside>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR (< md) */}
+      <nav
+        className={`fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t py-1.5 md:hidden ${railBg} ${
+          lightUi ? 'border-black/10' : 'border-[#303030]'
+        }`}
+      >
+        {(['home', 'play', 'puzzles', 'learn', 'more'] as const).map((id) => {
+          const item = navItems.find((n) => n.id === id)!;
+          const isActive = id === 'home';
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onNavigate(id)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-bold ${
+                isActive ? 'text-[#81b64c]' : 'text-[#9b9b9b]'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Help Modal */}
       {showHelpModal && (

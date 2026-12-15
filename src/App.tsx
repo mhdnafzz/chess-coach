@@ -296,10 +296,10 @@ export function App() {
   ];
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#16181d] text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#16181d] text-slate-100 lg:h-screen lg:overflow-hidden">
       {/* Top Navigation */}
       <header className="shrink-0 border-b border-slate-800/80 bg-[#16181d]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
           <button
             type="button"
             onClick={() => setView('home')}
@@ -319,7 +319,7 @@ export function App() {
             </div>
           </button>
 
-          <nav className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-[#21242b] p-1">
+          <nav className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-slate-800 bg-[#21242b] p-1 sm:w-auto">
             {navItems.map((item) => {
               const active =
                 view === item.id ||
@@ -331,7 +331,7 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setView(item.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                     active
                       ? 'bg-[#81b64c] text-slate-950 shadow-sm'
                       : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
@@ -359,8 +359,8 @@ export function App() {
 
       {/* Main Content */}
       <main
-        className={`mx-auto w-full max-w-7xl flex-1 min-h-0 px-4 ${
-          view === 'play' ? 'overflow-hidden py-3' : 'overflow-y-auto py-5'
+        className={`mx-auto w-full max-w-7xl flex-1 min-h-0 px-3 sm:px-4 ${
+          view === 'play' ? 'overflow-y-auto py-3 lg:overflow-hidden' : 'overflow-y-auto py-4 sm:py-5'
         }`}
       >
         {view === 'hub' && (

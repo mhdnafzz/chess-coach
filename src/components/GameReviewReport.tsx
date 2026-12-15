@@ -256,7 +256,7 @@ export const GameReviewReport: React.FC<GameReviewReportProps> = ({
   const whiteWinsElo = stats.whiteEstimatedElo >= stats.blackEstimatedElo;
 
   return (
-    <aside className="flex h-full max-h-[820px] w-full max-w-[420px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1e2025] shadow-2xl">
+    <aside className="flex w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1e2025] shadow-2xl lg:h-full lg:max-h-[820px] lg:max-w-[420px]">
       {/* 1. Top Navigation Header */}
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
         <button

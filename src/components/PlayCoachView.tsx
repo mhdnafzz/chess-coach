@@ -708,11 +708,11 @@ export const PlayCoachView: React.FC<PlayCoachViewProps> = ({
   const userAdv = playerColor === 'w' ? material.whiteAdv : material.blackAdv;
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-1 gap-4 lg:grid-cols-[1fr_390px] xl:grid-cols-[1fr_420px]">
+    <div className="grid grid-cols-1 gap-4 pb-6 lg:h-full lg:min-h-0 lg:grid-cols-[1fr_390px] lg:pb-0 xl:grid-cols-[1fr_420px]">
       {/* Left Column: Focused Board + Top/Bottom Player Bars */}
-      <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2">
+      <div className="flex flex-col items-center justify-center gap-2 lg:h-full lg:min-h-0">
         {/* Top Opponent Bar */}
-        <div className="flex w-full max-w-[min(calc(100vh-195px),580px)] items-center justify-between rounded-lg border border-slate-800 bg-[#21242b] px-3 py-1.5">
+        <div className="flex w-full max-w-[min(calc(100vw-24px),calc(100vh-195px)+36px,600px)] items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#21242b] px-2.5 py-1.5 sm:px-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <CoachAvatar coachId={activeCoach.id} size={32} />
             <div className="min-w-0">
@@ -771,7 +771,7 @@ export const PlayCoachView: React.FC<PlayCoachViewProps> = ({
             score={displayedEval}
             orientation={playerColor === 'w' ? 'white' : 'black'}
           />
-          <div className="w-[min(calc(100vh-195px),560px)] aspect-square">
+          <div className="w-[min(calc(100vw-58px),calc(100vh-195px),560px)] aspect-square">
             <BoardView
               fen={displayedFen}
               orientation={playerColor === 'w' ? 'white' : 'black'}
@@ -831,7 +831,7 @@ export const PlayCoachView: React.FC<PlayCoachViewProps> = ({
         </div>
 
         {/* Bottom User Bar */}
-        <div className="flex w-full max-w-[min(calc(100vh-195px),580px)] items-center justify-between rounded-lg border border-slate-800 bg-[#21242b] px-3 py-1.5">
+        <div className="flex w-full max-w-[min(calc(100vw-24px),calc(100vh-195px)+36px,600px)] items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#21242b] px-2.5 py-1.5 sm:px-3">
           <div className="flex items-center gap-2.5">
             <PlayerPawnAvatar color={playerColor} />
             <div>
